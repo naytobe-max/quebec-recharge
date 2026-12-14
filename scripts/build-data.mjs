@@ -119,6 +119,12 @@ function buildCE(text) {
 }
 
 // ---------- Open Charge Map ----------
+// Noms de réseaux uniformisés (OCM mélange majuscules et variantes)
+const NET_NAMES = [
+  [/^flo\b/i, 'FLO'], [/chargepoint/i, 'ChargePoint'], [/^tesla/i, 'Tesla'], [/electrify canada/i, 'Electrify Canada'],
+  [/^swtch/i, 'SWTCH'], [/^blink/i, 'Blink'], [/petro-?canada/i, 'Petro-Canada'], [/sun country/i, 'Sun Country Highway'],
+  [/ivy/i, 'Ivy'], [/couche-?tard|circle k/i, 'Circle K'], [/chargelab/i, 'ChargeLab'], [/incharge/i, 'InCharge'],
+];
 const ACCESS = [
   [/membership/i, 'Abonnement requis'], [/pay at location/i, 'Paiement sur place'],
   [/notice required/i, 'Préavis requis'], [/staff|visitor|customer/i, 'Clients / visiteurs'],
@@ -165,6 +171,7 @@ function buildOCM(list, ceSites) {
     if (poi.StatusType && poi.StatusType.IsOperational === false) continue;
     const op = clean(poi.OperatorInfo?.Title).replace(/\s*\([^)]*\)/g, '').replace(/unknown operator/i, '').trim() || 'Réseau inconnu';
     if (/circuit [ée]lectrique|hydro-qu[ée]bec/i.test(op) || nearCE(la, lo)) continue;
+    const net = NET_NAMES.find(([re]) => re.test(op))?.[1] || (op === op.toLowerCase() ? op.charAt(0).toUpperCase() + op.slice(1) : op);
     const [mode, price] = ocmPrice(poi.UsageCost);
     const ports = [];
     for (const c of poi.Connections || []) {
@@ -180,9 +187,9 @@ function buildOCM(list, ceSites) {
     const addr = [ai.AddressLine1, ai.Town, ai.Postcode].map(clean).filter(Boolean).join(', ');
     out.push({
       id: 'ocm:' + poi.ID, n: cut(ai.Title || op, 90), a: cut(addr, 120), c: cut(ai.Town, 50), r: '',
-      la: r5(la), lo: r5(lo), net: cut(op, 50), src: 1, acc,
+      la: r5(la), lo: r5(lo), net: cut(net, 50), src: 1, acc,
       v: (poi.DateLastVerified || poi.DateLastStatusUpdate || '').slice(0, 10) || null,
-      t: /tesla/i.test(op) && ports.every((p) => p[0] === 'NACS') ? 1 : 0,
+      t: /tesla/i.test(net) && ports.every((p) => p[0] === 'NACS') ? 1 : 0,
       ct: mode === 'u' && clean(poi.UsageCost) ? cut(poi.UsageCost, 80) : undefined,
       p: ports,
     });
