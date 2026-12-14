@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Québec Recharge",
+  "short_name": "Recharge QC",
+  "description": "Carte des bornes de recharge au Québec, comparateur de tarifs et calculateur de coûts pour véhicules électriques.",
+  "lang": "fr-CA",
+  "dir": "ltr",
+  "start_url": "./#/explorer",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#163e37",
+  "background_color": "#163e37",
+  "categories": ["travel", "utilities", "navigation"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Calculateur", "url": "./#/calculateur", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Favoris", "url": "./#/favoris", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

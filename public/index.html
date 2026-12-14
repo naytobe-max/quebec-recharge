@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://tile.openstreetmap.org; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Québec Recharge — bornes et tarifs de recharge au Québec</title>
+<meta name="description" content="Trouvez les bornes de recharge au Québec, comparez les tarifs et calculez le coût de vos recharges. Application gratuite, sans compte.">
+<meta name="theme-color" content="#163e37" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1f1b" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Recharge QC">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Québec Recharge">
+<meta property="og:description" content="Les bornes, les prix, les bonnes décisions. Carte des bornes et calculateur de coûts pour véhicules électriques au Québec.">
+<meta property="og:image" content="icons/og-image.png">
+<meta property="og:locale" content="fr_CA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/vendor/leaflet.css">
+<link rel="stylesheet" href="css/vendor/MarkerCluster.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="topbar">
+  <a class="brand" href="#/explorer" aria-label="Québec Recharge — accueil">
+    <img src="icons/icon.svg" alt="" width="40" height="40">
+    <span><strong>QUÉBEC <em>RECHARGE</em></strong><small>Les bornes, les prix, les bonnes décisions.</small></span>
+  </a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#/explorer" data-view="explorer">Explorer</a>
+    <a href="#/calculateur" data-view="calculateur">Calculateur</a>
+    <a href="#/favoris" data-view="favoris">Favoris</a>
+    <a href="#/sources" data-view="sources">Sources</a>
+  </nav>
+  <div class="top-actions">
+    <button class="btn btn-lime" id="installBtn" type="button" hidden>⇩ Installer</button>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Changer le thème" title="Thème"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    <button class="vehicle-chip" id="vehicleBtn" type="button" aria-label="Modifier mon véhicule">
+      <span class="vc-icon" aria-hidden="true">◈</span>
+      <span><strong id="vehicleName">Mon véhicule</strong><small id="vehicleConn">—</small></span>
+    </button>
+  </div>
+</header>
+
+<div class="banner" id="offlineBanner" role="status" hidden>Hors ligne — affichage des dernières données enregistrées.</div>
+
+<main id="main" tabindex="-1">
+
+  <!-- EXPLORER -->
+  <section class="view" id="view-explorer" aria-labelledby="h-explorer">
+    <div class="view-head">
+      <div>
+        <p class="eyebrow">Recharge électrique au Québec</p>
+        <h1 id="h-explorer">Trouvez la bonne borne.</h1>
+        <p class="lede">Comparez les tarifs, repérez les connecteurs et planifiez vos arrêts.</p>
+      </div>
+      <p class="data-status" id="dataStatus"><span class="dot" aria-hidden="true"></span><span id="dataStatusText">Chargement des données…</span></p>
+    </div>
+
+    <div class="toolbar">
+      <label class="search">
+        <span class="sr-only">Rechercher une borne</span>
+        <span class="search-ico" aria-hidden="true">⌕</span>
+        <input id="q" type="search" placeholder="Ville, adresse, réseau, numéro de borne…" autocomplete="off" enterkeyhint="search">
+        <button type="button" class="clear" id="qClear" aria-label="Effacer la recherche" hidden>×</button>
+      </label>
+      <label class="sel"><span class="sr-only">Réseau</span><select id="fNet"><option value="">Tous les réseaux</option></select></label>
+      <label class="sel"><span class="sr-only">Connecteur</span><select id="fConn">
+        <option value="">Tous les connecteurs</option><option>J1772</option><option>CCS1</option><option>NACS</option><option>CHAdeMO</option>
+      </select></label>
+      <button class="btn btn-ghost" id="locateBtn" type="button" aria-label="Ma position"><span aria-hidden="true">◎</span><span class="lbl"> Ma position</span></button>
+    </div>
+
+    <div class="chips" role="group" aria-label="Filtres de prix">
+      <button type="button" class="chip" data-price="" aria-pressed="true">Toutes</button>
+      <button type="button" class="chip" data-price="free" aria-pressed="false">Gratuites</button>
+      <button type="button" class="chip" data-price="paid" aria-pressed="false">Payantes</button>
+      <button type="button" class="chip" data-price="fast" aria-pressed="false">Recharge rapide</button>
+      <button type="button" class="chip" data-price="unknown" aria-pressed="false">Prix inconnu</button>
+      <label class="check"><input type="checkbox" id="fCompat" checked> Compatible avec mon véhicule</label>
+      <label class="check"><input type="checkbox" id="fZone" checked> Zone de la carte</label>
+    </div>
+
+    <div class="mobile-switch" role="group" aria-label="Affichage">
+      <button type="button" data-pane="map" aria-pressed="true">Carte</button>
+      <button type="button" data-pane="list" aria-pressed="false">Liste <span id="countBadge"></span></button>
+    </div>
+
+    <div class="explorer" data-pane="map">
+      <div class="list-pane">
+        <div class="list-head">
+          <div><strong id="count">0 station</strong><small id="countHint">Dans la zone affichée</small></div>
+          <label class="sel sel-sm"><span class="sr-only">Trier par</span><select id="sort">
+            <option value="dist">Proximité</option><option value="cost">Coût estimé</option><option value="power">Puissance</option>
+          </select></label>
+        </div>
+        <ol class="list" id="list" aria-live="polite"></ol>
+        <button type="button" class="btn btn-ghost more" id="moreBtn" hidden>Afficher plus</button>
+      </div>
+      <div class="map-pane">
+        <div id="map" role="region" aria-label="Carte des bornes"></div>
+        <div class="map-quick">
+          <button type="button" class="pill" id="allQcBtn">Tout le Québec</button>
+        </div>
+        <ul class="legend" aria-label="Légende">
+          <li><i class="lg free"></i>Gratuit</li><li><i class="lg known"></i>Tarif connu</li><li><i class="lg fast"></i>Rapide</li><li><i class="lg unk"></i>Inconnu</li>
+        </ul>
+        <div class="map-msg" id="mapMsg" hidden></div>
+      </div>
+      <aside class="detail" id="detail" aria-labelledby="dTitle" hidden></aside>
+    </div>
+  </section>
+
+  <!-- CALCULATEUR -->
+  <section class="view" id="view-calculateur" aria-labelledby="h-calc" hidden>
+    <div class="view-head">
+      <div>
+        <p class="eyebrow">Votre budget recharge</p>
+        <h1 id="h-calc">Calculez vos coûts.</h1>
+        <p class="lede">Comparez une recharge à la maison, au travail ou sur la route.</p>
+      </div>
+    </div>
+    <div class="calc-grid">
+      <form class="card" id="calcVehicle" novalidate>
+        <div class="card-head"><h2 id="cVehName">Mon véhicule</h2><button type="button" class="link" id="calcVehEdit">Modifier</button></div>
+        <div class="field"><label for="cCap">Capacité utile (kWh)</label><input id="cCap" inputmode="decimal" autocomplete="off"></div>
+        <div class="field"><label for="cCons">Consommation moyenne (kWh/100 km)</label><input id="cCons" inputmode="decimal" autocomplete="off"></div>
+        <div class="field range"><label for="cStart">Charge au départ <output id="oStart" for="cStart"></output></label><input type="range" id="cStart" min="0" max="99" step="1"></div>
+        <div class="field range"><label for="cTarget">Charge souhaitée <output id="oTarget" for="cTarget"></output></label><input type="range" id="cTarget" min="1" max="100" step="1"></div>
+        <div class="soc" aria-hidden="true"><span id="socFrom"></span><span id="socAdd"></span></div>
+        <div class="field"><label for="cEff">Rendement de recharge (%)</label><input id="cEff" inputmode="decimal" autocomplete="off"></div>
+        <p class="note">Valeurs modifiables. La capacité utile, la consommation et les pertes sont des estimations : confirmez-les pour votre véhicule.</p>
+      </form>
+
+      <form class="card" id="calcPrice" novalidate>
+        <div class="card-head"><h2>Tarification</h2><span class="tag" id="calcStation" hidden></span></div>
+        <div class="field"><label for="cMode">Mode</label><select id="cMode">
+          <option value="k">Par kWh</option><option value="h">Par heure</option><option value="s">Par session</option>
+          <option value="d">Borne rapide du Circuit électrique (grille dynamique)</option><option value="f">Gratuit</option>
+        </select></div>
+        <div class="field" id="cRateField"><label for="cRate" id="cRateLbl">Tarif ($/kWh)</label><input id="cRate" inputmode="decimal" autocomplete="off"></div>
+        <div class="field"><label for="cPow">Puissance de la borne (kW)</label><input id="cPow" inputmode="decimal" autocomplete="off"></div>
+        <div class="field"><label for="cHome">Tarif à la maison ($/kWh, avant taxes)</label><input id="cHome" inputmode="decimal" autocomplete="off"></div>
+        <div class="result" aria-live="polite">
+          <p class="r-label">Coût estimé de la recharge</p>
+          <p class="r-big" id="rCost">—</p>
+          <dl class="r-grid">
+            <div><dt>Énergie facturée</dt><dd id="rEnergy">—</dd></div>
+            <div><dt>Temps estimé</dt><dd id="rTime">—</dd></div>
+            <div><dt>Autonomie ajoutée</dt><dd id="rRange">—</dd></div>
+          </dl>
+        </div>
+        <dl class="compare">
+          <div><dt>Même recharge à la maison <small>(TPS + TVQ incluses)</small></dt><dd id="rHome">—</dd></div>
+          <div><dt>Coût public / 100 km</dt><dd id="rP100">—</dd></div>
+          <div><dt>Coût maison / 100 km</dt><dd id="rH100">—</dd></div>
+        </dl>
+        <p class="note" id="calcNote">Le temps tient compte de la puissance maximale de votre véhicule et du ralentissement de la recharge rapide au-delà de 50 %. Les frais de stationnement et d'inactivité sont exclus.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- FAVORIS -->
+  <section class="view" id="view-favoris" aria-labelledby="h-fav" hidden>
+    <div class="view-head"><div>
+      <p class="eyebrow">Vos arrêts</p>
+      <h1 id="h-fav">Stations favorites.</h1>
+      <p class="lede">Enregistrées uniquement sur cet appareil.</p>
+    </div></div>
+    <ol class="list fav-list" id="favList"></ol>
+    <p class="empty" id="favEmpty">Aucun favori pour l'instant. Touchez ☆ sur la fiche d'une borne pour l'ajouter ici.</p>
+  </section>
+
+  <!-- SOURCES -->
+  <section class="view" id="view-sources" aria-labelledby="h-src" hidden>
+    <div class="view-head"><div>
+      <p class="eyebrow">Transparence des données</p>
+      <h1 id="h-src">Des prix traçables.</h1>
+      <p class="lede">Chaque tarif a une provenance. Nous ne devinons pas les prix manquants.</p>
+    </div></div>
+    <div class="src-grid">
+      <article class="card">
+        <h2>Circuit électrique</h2>
+        <p class="tag ok">Données officielles · CC BY 4.0</p>
+        <p>Le fichier public fournit les adresses, les puissances, les montants et les modes de tarification. Les bornes rapides suivent la grille dynamique officielle, taxes incluses.</p>
+        <ul class="links">
+          <li><a href="https://data.lecircuitelectrique.com/stations/export_sites_fr.csv" rel="noopener noreferrer" target="_blank">Télécharger le CSV officiel</a></li>
+          <li><a href="https://www.lecircuitelectrique.com/pages/tarifs" rel="noopener noreferrer" target="_blank">Grille tarifaire</a></li>
+          <li><a href="https://lecircuitelectrique.com/" rel="noopener noreferrer" target="_blank">Site du réseau</a></li>
+        </ul>
+        <p class="meta" id="srcCe">—</p>
+      </article>
+      <article class="card">
+        <h2>Open Charge Map</h2>
+        <p class="tag">Registre ouvert · contributions communautaires</p>
+        <p>Les fiches communautaires complètent le registre (FLO, Tesla, Electrify Canada, etc.). Les prix et puissances peuvent être incomplets ou périmés : la date de vérification est affichée sur chaque fiche.</p>
+        <ul class="links">
+          <li><a href="https://openchargemap.org/" rel="noopener noreferrer" target="_blank">Ouvrir Open Charge Map</a></li>
+        </ul>
+        <p class="meta" id="srcOcm">—</p>
+      </article>
+      <article class="card">
+        <h2>Réseaux et paiement</h2>
+        <p>Les réseaux privés ne publient pas tous leurs prix. Pour Tesla, vérifiez le tarif qui s'applique à votre véhicule dans votre compte. Aucun paiement n'est effectué depuis Québec Recharge et la disponibilité en temps réel n'est pas garantie.</p>
+        <ul class="links">
+          <li><a href="https://www.tesla.com/fr_ca/findus" rel="noopener noreferrer" target="_blank">Tesla — trouver un Superchargeur</a></li>
+          <li><a href="https://www.flo.com/fr-ca/" rel="noopener noreferrer" target="_blank">FLO</a></li>
+          <li><a href="https://chargehub.com/fr/" rel="noopener noreferrer" target="_blank">ChargeHub</a></li>
+        </ul>
+      </article>
+      <article class="card">
+        <h2>Cartographie et vie privée</h2>
+        <p>Fond de carte © contributeurs OpenStreetMap, rendu avec Leaflet. Aucun compte, aucun témoin publicitaire, aucun suivi. Votre position, vos favoris et votre véhicule restent sur cet appareil.</p>
+        <ul class="links">
+          <li><a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">© contributeurs OpenStreetMap</a></li>
+          <li><a href="https://leafletjs.com/" rel="noopener noreferrer" target="_blank">Leaflet</a></li>
+        </ul>
+        <div class="row-btns">
+          <button type="button" class="btn btn-ghost" id="exportBtn">Exporter les stations filtrées (CSV)</button>
+          <button type="button" class="btn btn-ghost danger" id="wipeBtn">Effacer mes données locales</button>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="Sections">
+  <a href="#/explorer" data-view="explorer"><span aria-hidden="true">⌖</span>Explorer</a>
+  <a href="#/calculateur" data-view="calculateur"><span aria-hidden="true">∑</span>Calculer</a>
+  <a href="#/favoris" data-view="favoris"><span aria-hidden="true">☆</span>Favoris</a>
+  <a href="#/sources" data-view="sources"><span aria-hidden="true">ⓘ</span>Sources</a>
+</nav>
+
+<!-- Véhicule -->
+<dialog id="vehDialog" aria-labelledby="vehTitle">
+  <form method="dialog" id="vehForm" class="dlg">
+    <h2 id="vehTitle">Mon véhicule</h2>
+    <div class="field"><label for="vName">Nom</label><input id="vName" maxlength="40" autocomplete="off"></div>
+    <div class="field-row">
+      <div class="field"><label for="vCap">Capacité utile (kWh)</label><input id="vCap" inputmode="decimal"></div>
+      <div class="field"><label for="vCons">Consommation (kWh/100 km)</label><input id="vCons" inputmode="decimal"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="vAc">Puissance max. CA (kW)</label><input id="vAc" inputmode="decimal"></div>
+      <div class="field"><label for="vDc">Puissance max. rapide (kW)</label><input id="vDc" inputmode="decimal"></div>
+    </div>
+    <div class="field"><label for="vConn">Prise du véhicule</label><select id="vConn">
+      <option value="NACS">NACS (J3400)</option><option value="CCS1">CCS1</option><option value="J1772">J1772 seulement</option><option value="CHAdeMO">CHAdeMO</option>
+    </select></div>
+    <fieldset class="field"><legend>Adaptateurs que je possède</legend>
+      <label class="check"><input type="checkbox" value="J1772" name="adp"> J1772</label>
+      <label class="check"><input type="checkbox" value="CCS1" name="adp"> CCS1</label>
+      <label class="check"><input type="checkbox" value="NACS" name="adp"> NACS</label>
+      <label class="check"><input type="checkbox" value="CHAdeMO" name="adp"> CHAdeMO</label>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="vTesla"> Accès aux Superchargeurs Tesla</label>
+    <p class="note" id="vErr" role="alert"></p>
+    <div class="dlg-actions">
+      <button class="btn btn-ghost" value="cancel" formnovalidate>Annuler</button>
+      <button class="btn btn-primary" id="vSave" value="save">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Installation iPhone -->
+<dialog id="iosDialog" aria-labelledby="iosTitle">
+  <form method="dialog" class="dlg">
+    <h2 id="iosTitle">Installer sur iPhone ou iPad</h2>
+    <ol class="steps">
+      <li>Ouvrez cette page dans <strong>Safari</strong>.</li>
+      <li>Touchez le bouton <strong>Partager</strong> <span aria-hidden="true">⎋</span> en bas de l'écran.</li>
+      <li>Choisissez <strong>Sur l'écran d'accueil</strong>, puis <strong>Ajouter</strong>.</li>
+    </ol>
+    <p class="note">L'application s'ouvre ensuite en plein écran, sans barre de navigateur et sans compte.</p>
+    <div class="dlg-actions"><button class="btn btn-primary" value="ok">Compris</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/vendor/leaflet.js"></script>
+<script src="js/vendor/leaflet.markercluster.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+tests/fixtures/
+public/data/stations.json
+__pycache__/

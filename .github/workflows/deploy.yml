@@ -1,0 +1,59 @@
+name: Mettre à jour et publier
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 9 * * *'   # chaque jour vers 4 h 17 (heure de l'Est) : nouvelles bornes et nouveaux tarifs
+  workflow_dispatch:        # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Construire les données (Circuit électrique + Open Charge Map)
+        id: data
+        continue-on-error: true
+        env:
+          OCM_API_KEY: ${{ secrets.OCM_API_KEY }}
+        run: node scripts/build-data.mjs
+
+      - name: Si une source est en panne, garder les données déjà en ligne
+        if: steps.data.outcome == 'failure'
+        run: |
+          mkdir -p public/data
+          curl -fsSL "${{ steps.pages.outputs.base_url }}/data/stations.json" -o public/data/stations.json
+          echo "Sources indisponibles : la version précédente des données est conservée."
+
+      - name: Numéroter la version (mise à jour automatique sur les téléphones)
+        run: sed -i "s/__BUILD__/${GITHUB_SHA::8}-${GITHUB_RUN_NUMBER}/" public/sw.js
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

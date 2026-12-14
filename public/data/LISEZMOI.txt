@@ -1,0 +1,1 @@
+Les données sont générées automatiquement par GitHub Actions (scripts/build-data.mjs).
